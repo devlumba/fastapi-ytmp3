@@ -19,7 +19,9 @@ from celery.result import AsyncResult
 from PIL import Image
 import yt_dlp
 
-downloads_folder = "fastapi-ytmp3-working-dir/downloads_new/"
+downloads_folder = "downloads_newer/"  # customizable
+downloads_folder = "fastapi-ytmp3-working-dir/" + downloads_folder
+
 if not os.path.exists(downloads_folder):
     os.makedirs(downloads_folder)
 
@@ -34,14 +36,7 @@ app.mount("/static", StaticFiles(directory="fastapi-ytmp3-working-dir/static"), 
 
 templates = Jinja2Templates(directory="fastapi-ytmp3-working-dir/templates")
 
-app.mount("/downloads", StaticFiles(directory="fastapi-ytmp3-working-dir/downloads_new"), name="downloads")
-
-
-async def delete_file_lifespan(filepath: str):  # a background task
-    file_to_delete = f"{downloads_folder}{filepath}"
-    if os.path.exists(file_to_delete):
-        os.remove(file_to_delete)
-        print(f"Removed {file_to_delete}")
+app.mount("/downloads", StaticFiles(directory=downloads_folder), name="downloads")
 
 
 def download_thumbnail(image_url, desired_filename):
@@ -120,12 +115,6 @@ def get_yt_video_info(url):
         yt_video_name = os.path.basename(ydl.prepare_filename(info))[:-4]
     thumbnail = download_thumbnail(info["thumbnail"], yt_video_name)
     yt_length = info["duration"]
-    yt_description = info["description"]
-    yt_channel = info["channel"]
-    yt_channel_url = info["channel_url"]
-    yt_publish_date = info["upload_date"]
-    yt_views = info["view_count"]
-    yt_channel_follower_count = info["channel_follower_count"]
 
     print("'get_yt_video_info' function initiated")
 
@@ -138,10 +127,10 @@ def get_yt_video_info(url):
         yt_minutes = yt_length // 60
         yt_seconds = yt_length- yt_minutes * 60
         yt_length_divided = f"{yt_minutes} minutes, {yt_seconds} seconds"
-    yt_video_info = {"yt_title": yt_video_name, "yt_desc": yt_description, "yt_author": yt_channel,
-                     "yt_publish_date": yt_publish_date, "yt_views": yt_views, "yt_length": yt_length_divided,
-                     "yt_channel_url": yt_channel_url, "yt_video_url": url,
-                     "yt_thumbnail_name": thumbnail, "yt_channel_follower_count": yt_channel_follower_count}
+    yt_video_info = {"yt_title": yt_video_name, "yt_desc": info["description"], "yt_author": info["channel"],
+                     "yt_publish_date": info["upload_date"], "yt_views": info["view_count"], "yt_length": yt_length_divided,
+                     "yt_channel_url": info["channel_url"], "yt_video_url": url,
+                     "yt_thumbnail_name": thumbnail, "yt_channel_follower_count": info["channel_follower_count"]}
     return yt_video_info
 
 
@@ -202,8 +191,8 @@ def task_id_yt_download(request:Request, task_id: str):
     if mp4_file_task.status == "SUCCESS":
         actual_filename = mp4_file_task.get()
         yt_title = os.path.basename(actual_filename)[:-4]
-        mp3_file_size = os.path.getsize(downloads_folder+yt_title+".mp3") / 1000000
-        mp4_file_size = os.path.getsize(downloads_folder+yt_title+".mp4") / 1000000
+        mp3_file_size = os.path.getsize(filename=f"{downloads_folder}{yt_title}.mp3") / (1024 * 1024)
+        mp4_file_size = os.path.getsize(filename=f"{downloads_folder}{yt_title}.mp4") / (1024 * 1024)
         mp3_file_size = round(mp3_file_size, 2)
         mp4_file_size = round(mp4_file_size, 2)
         return templates.TemplateResponse(request=request, name="download_button.html",
