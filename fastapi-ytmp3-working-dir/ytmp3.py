@@ -199,6 +199,9 @@ def task_id_yt_download(request:Request, task_id: str):
                                           context={"file_filename": yt_title,
                                                    "file_size_mp3": mp3_file_size,
                                                    "file_size_mp4": mp4_file_size})
+    if mp4_file_task.status == "FAILURE":
+        return templates.TemplateResponse(request, "message.html", context={
+            "message": "Something went wrong. Please reload the page and try again."})
     return templates.TemplateResponse(request=request, name="htmx_pending.html", context={"task_id": mp4_file_task.id, "task_type": "yt_download"})
 
 
@@ -210,13 +213,16 @@ async def yt_video_fetch(request: Request, link: Annotated[str, Form()]):
 
 @app.get("/task_id_yt_info/{task_id}")
 def task_id_yt_info(request:Request, task_id: str):
-    task = AsyncResult(task_id, app=celery_app)
-    if task.status == "SUCCESS":
-        yt_info = task.get()
+    mp4_info_task = AsyncResult(task_id, app=celery_app)
+    if mp4_info_task.status == "SUCCESS":
+        yt_info = mp4_info_task.get()
         return templates.TemplateResponse(request=request, name="yt_video_data.html", context={"yt_info": yt_info})
 
-    else:
-        return templates.TemplateResponse(request=request, name="htmx_pending.html", context={"task_id": task.id, "task_type": "yt_info"})
+    if mp4_info_task.status == "FAILURE":
+        return templates.TemplateResponse(request, "message.html", context={
+            "message": "Something went wrong. Please reload the page and try again."})
+
+    return templates.TemplateResponse(request=request, name="htmx_pending.html", context={"task_id": mp4_info_task.id, "task_type": "yt_info"})
 
 
 @app.get("/get_vid_info")
